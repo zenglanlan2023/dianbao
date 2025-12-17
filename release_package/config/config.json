@@ -1,0 +1,40 @@
+{
+  "images": {
+    "start_path": "images/start.png",
+    "create_path": "images/create.png",
+    "succ_path": "images/succ.png",
+    "cancel_path": "images/cancel.png"
+  },
+  "recognition": {
+    "confidence": 0.8,
+    "max_retries": 3,
+    "retry_interval": 1.0,
+    "timeout": 10
+  },
+  "automation": {
+    "operation_delay": 0.5,
+    "input_delay": 0.1,
+    "click_delay": 0.5
+  },
+  "click_offsets": {
+    "sub_step_1": {
+      "x": -124,
+      "y": -487,
+      "description": "输入电话序号的位置偏移 / Offset for phone index input"
+    },
+    "sub_step_2": {
+      "x": -28,
+      "y": -274,
+      "description": "输入电话号码的位置偏移 / Offset for phone number input"
+    },
+    "sub_step_3": {
+      "x": -126,
+      "y": -193,
+      "description": "第三个点击位置的偏移 / Offset for third click position"
+    }
+  },
+  "failure_handling": {
+    "max_consecutive_failures": 5,
+    "skip_on_failure": true
+  }
+}

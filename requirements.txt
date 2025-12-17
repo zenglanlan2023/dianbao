@@ -1,0 +1,11 @@
+# Core dependencies
+PyDirectInput>=1.0.4
+PyScreeze>=1.0.1
+Pillow>=10.0.0
+opencv-python>=4.8.0
+pyperclip>=1.8.2
+
+# Testing dependencies
+pytest>=7.4.0
+hypothesis>=6.82.0
+pytest-mock>=3.11.0

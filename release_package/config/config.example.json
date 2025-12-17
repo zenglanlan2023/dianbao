@@ -1,0 +1,93 @@
+{
+  "// 说明": "这是电话自动输入工具的配置文件示例 / This is an example configuration file for the Phone Auto Input Tool",
+  "// 使用方法": "复制此文件为 config.json 并根据需要修改配置项 / Copy this file as config.json and modify settings as needed",
+  
+  "images": {
+    "// 说明": "目标图像文件路径配置 / Target image file path configuration",
+    "// 提示": "请使用屏幕截图工具截取目标界面元素并保存为PNG格式 / Use screenshot tool to capture target UI elements and save as PNG format",
+    
+    "start_path": "images/start.png",
+    "// start说明": "开始按钮图像，第1步需要点击 / Start button image, to be clicked in step 1",
+    
+    "create_path": "images/create.png",
+    "// create说明": "创建按钮图像，第2步用作定位参考点 / Create button image, used as reference point in step 2",
+    
+    "succ_path": "images/succ.png",
+    "// succ说明": "成功提示图像，出现时按ESC键 / Success prompt image, press ESC when appears",
+    
+    "cancel_path": "images/cancel.png",
+    "// cancel说明": "取消按钮图像，出现时点击并重试 / Cancel button image, click and retry when appears"
+  },
+  
+  "recognition": {
+    "// 说明": "图像识别相关配置 / Image recognition related configuration",
+    
+    "confidence": 0.8,
+    "// confidence说明": "图像匹配置信度阈值 (0.0-1.0)，值越高匹配越严格 / Image matching confidence threshold (0.0-1.0), higher value means stricter matching",
+    "// confidence建议": "如果经常找不到图像，可以降低到0.7；如果误匹配，可以提高到0.9 / Lower to 0.7 if images are often not found; raise to 0.9 if false matches occur",
+    
+    "max_retries": 3,
+    "// max_retries说明": "图像查找失败时的最大重试次数 / Maximum retry attempts when image search fails",
+    
+    "retry_interval": 1.0,
+    "// retry_interval说明": "重试间隔时间（秒） / Retry interval in seconds",
+    
+    "timeout": 10,
+    "// timeout说明": "单次图像查找的超时时间（秒） / Timeout for single image search in seconds"
+  },
+  
+  "automation": {
+    "// 说明": "自动化操作相关配置 / Automation operation related configuration",
+    
+    "operation_delay": 0.5,
+    "// operation_delay说明": "每个操作步骤之间的延迟时间（秒） / Delay between each operation step in seconds",
+    "// operation_delay建议": "如果目标应用响应较慢，可以增加此值 / Increase this value if target application responds slowly",
+    
+    "input_delay": 0.1,
+    "// input_delay说明": "输入文本时每个字符之间的延迟（秒） / Delay between each character when typing in seconds",
+    
+    "click_delay": 0.5,
+    "// click_delay说明": "点击操作后的等待时间（秒） / Wait time after click operation in seconds"
+  },
+  
+  "click_offsets": {
+    "// 说明": "点击位置偏移配置（基于create.png的位置） / Click position offset configuration (based on create.png position)",
+    "// 重要": "这些偏移量决定了相对于create.png的点击位置，需要根据实际应用界面调整 / These offsets determine click positions relative to create.png, adjust according to actual application UI",
+    "// 如何测量": "使用鼠标坐标工具测量目标位置与create.png中心的距离 / Use mouse coordinate tool to measure distance from target position to create.png center",
+    
+    "sub_step_1": {
+      "x": -124,
+      "y": -487,
+      "description": "输入电话序号的位置偏移 / Offset for phone index input",
+      "// 说明": "分步1：点击此偏移位置，输入当前是第几个电话（从1开始）/ Sub-step 1: Click this offset position, input current phone index (starting from 1)"
+    },
+    
+    "sub_step_2": {
+      "x": -28,
+      "y": -274,
+      "description": "输入电话号码的位置偏移 / Offset for phone number input",
+      "// 说明": "分步2：点击此偏移位置，按5次回退键，然后输入电话号码 / Sub-step 2: Click this offset position, press backspace 5 times, then input phone number"
+    },
+    
+    "sub_step_3": {
+      "x": -126,
+      "y": -193,
+      "description": "第三个点击位置的偏移 / Offset for third click position",
+      "// 说明": "分步3：点击此偏移位置 / Sub-step 3: Click this offset position"
+    },
+    
+    "// 调整提示": "如果点击位置不准确，请修改x和y的值。正数向右/下移动，负数向左/上移动 / If click positions are inaccurate, modify x and y values. Positive moves right/down, negative moves left/up"
+  },
+  
+  "failure_handling": {
+    "// 说明": "失败处理相关配置 / Failure handling related configuration",
+    
+    "max_consecutive_failures": 5,
+    "// max_consecutive_failures说明": "触发警告的连续失败次数阈值 / Threshold of consecutive failures to trigger warning",
+    "// max_consecutive_failures建议": "当连续失败次数超过此值时，系统会在日志中显示警告 / System will show warning in log when consecutive failures exceed this value",
+    
+    "skip_on_failure": true,
+    "// skip_on_failure说明": "处理失败时是否跳过当前电话号码继续处理下一个 / Whether to skip current phone number and continue with next one on failure",
+    "// skip_on_failure建议": "设为true可以确保批量处理不会因个别失败而中断 / Set to true to ensure batch processing won't be interrupted by individual failures"
+  }
+}
