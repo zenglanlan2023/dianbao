@@ -76,6 +76,9 @@ class MainWindow:
         
         # 加载上次选择的文件 / Load last selected file
         self.load_last_file()
+        
+        # 加载保存的配置 / Load saved config
+        self.load_saved_settings()
     
     def create_widgets(self):
         """
@@ -93,7 +96,7 @@ class MainWindow:
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
         main_frame.columnconfigure(0, weight=1)
-        main_frame.rowconfigure(2, weight=1)
+        main_frame.rowconfigure(3, weight=1)
         
         # === 文件选择区域 / File Selection Area ===
         file_frame = ttk.LabelFrame(main_frame, text="文件选择 / File Selection", padding="10")
@@ -116,9 +119,46 @@ class MainWindow:
         )
         self.file_path_label.grid(row=0, column=1, sticky=(tk.W, tk.E))
         
+        # 编号前缀输入框 / Index prefix input
+        prefix_label = ttk.Label(file_frame, text="编号前缀 / Index Prefix:")
+        prefix_label.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky=tk.W)
+        
+        self.prefix_entry = ttk.Entry(file_frame, width=20)
+        self.prefix_entry.grid(row=1, column=1, pady=(10, 0), sticky=tk.W)
+        self.prefix_entry.insert(0, "")  # 默认为空
+        
+        # === 高级设置区域 / Advanced Settings Area ===
+        settings_frame = ttk.LabelFrame(main_frame, text="高级设置 / Advanced Settings", padding="10")
+        settings_frame.grid(row=1, column=0, sticky=(tk.W, tk.E), pady=(0, 10))
+        settings_frame.columnconfigure(1, weight=1)
+        
+        # 成功后发送消息输入框 / Success message input
+        success_msg_label = ttk.Label(settings_frame, text="成功后发送消息 / Success Message:")
+        success_msg_label.grid(row=0, column=0, padx=(0, 10), sticky=tk.W)
+        
+        self.success_message_entry = ttk.Entry(settings_frame, width=40)
+        self.success_message_entry.grid(row=0, column=1, sticky=(tk.W, tk.E))
+        self.success_message_entry.insert(0, "")  # 默认为空
+        
+        # 循环间隔输入框 / Loop interval input
+        interval_label = ttk.Label(settings_frame, text="循环间隔(秒) / Loop Interval(s):")
+        interval_label.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky=tk.W)
+        
+        self.interval_entry = ttk.Entry(settings_frame, width=10)
+        self.interval_entry.grid(row=1, column=1, pady=(10, 0), sticky=tk.W)
+        self.interval_entry.insert(0, "1")  # 默认1秒
+        
+        # 保存配置按钮 / Save config button
+        self.save_config_btn = ttk.Button(
+            settings_frame,
+            text="保存配置 / Save Config",
+            command=self.save_config
+        )
+        self.save_config_btn.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        
         # === 控制按钮区域 / Control Buttons Area ===
         control_frame = ttk.Frame(main_frame, padding="10")
-        control_frame.grid(row=1, column=0, sticky=(tk.W, tk.E), pady=(0, 10))
+        control_frame.grid(row=2, column=0, sticky=(tk.W, tk.E), pady=(0, 10))
         
         # 开始按钮 / Start button
         self.start_btn = ttk.Button(
@@ -140,7 +180,7 @@ class MainWindow:
         
         # === 日志显示区域 / Log Display Area ===
         log_frame = ttk.LabelFrame(main_frame, text="操作日志 / Operation Log", padding="10")
-        log_frame.grid(row=2, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        log_frame.grid(row=3, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
         log_frame.columnconfigure(0, weight=1)
         log_frame.rowconfigure(0, weight=1)
         
@@ -183,6 +223,74 @@ class MainWindow:
         except Exception as e:
             # 保存失败不影响主流程
             pass
+    
+    def load_saved_settings(self):
+        """
+        加载保存的设置
+        Load saved settings
+        """
+        try:
+            # 从配置中加载设置
+            if 'user_settings' in self.config:
+                settings = self.config['user_settings']
+                
+                # 加载编号前缀
+                if 'index_prefix' in settings:
+                    self.prefix_entry.delete(0, tk.END)
+                    self.prefix_entry.insert(0, settings['index_prefix'])
+                
+                # 加载成功消息
+                if 'success_message' in settings:
+                    self.success_message_entry.delete(0, tk.END)
+                    self.success_message_entry.insert(0, settings['success_message'])
+                
+                # 加载循环间隔
+                if 'loop_interval' in settings:
+                    self.interval_entry.delete(0, tk.END)
+                    self.interval_entry.insert(0, str(settings['loop_interval']))
+        except Exception as e:
+            # 加载失败不影响主流程
+            pass
+    
+    def save_config(self):
+        """
+        保存配置
+        Save configuration
+        """
+        try:
+            # 获取当前设置
+            index_prefix = self.prefix_entry.get().strip()
+            success_message = self.success_message_entry.get().strip()
+            
+            # 验证循环间隔
+            try:
+                loop_interval = float(self.interval_entry.get().strip())
+                if loop_interval < 0:
+                    raise ValueError("循环间隔不能为负数")
+            except ValueError:
+                self.log_message("错误: 循环间隔必须是有效的数字 / Error: Loop interval must be a valid number", "error")
+                return
+            
+            # 更新配置
+            if 'user_settings' not in self.config:
+                self.config['user_settings'] = {}
+            
+            self.config['user_settings']['index_prefix'] = index_prefix
+            self.config['user_settings']['success_message'] = success_message
+            self.config['user_settings']['loop_interval'] = loop_interval
+            
+            # 保存到文件
+            config_path = Path("config/config.json")
+            config_path.parent.mkdir(parents=True, exist_ok=True)
+            
+            with open(config_path, 'w', encoding='utf-8') as f:
+                import json
+                json.dump(self.config, f, indent=4, ensure_ascii=False)
+            
+            self.log_message("✓ 配置已保存 / Configuration saved", "success")
+            
+        except Exception as e:
+            self.log_message(f"✗ 保存配置失败 / Failed to save config: {str(e)}", "error")
     
     def load_last_file(self):
         """
@@ -352,6 +460,21 @@ class MainWindow:
         # 检查是否启用 Android 输入模式
         use_android_input = self.config.get('android_input', {}).get('enabled', False)
         
+        # 获取编号前缀 / Get index prefix
+        index_prefix = self.prefix_entry.get().strip()
+        
+        # 获取成功消息 / Get success message
+        success_message = self.success_message_entry.get().strip()
+        
+        # 获取循环间隔 / Get loop interval
+        try:
+            loop_interval = float(self.interval_entry.get().strip())
+            if loop_interval < 0:
+                loop_interval = 0
+        except ValueError:
+            self.log_message("警告: 循环间隔无效，使用默认值1秒 / Warning: Invalid loop interval, using default 1s", "warning")
+            loop_interval = 1.0
+        
         # 创建自动化控制器 / Create automation controller
         self.automation_controller = AutomationController(
             phone_list=self.phone_list,
@@ -364,7 +487,10 @@ class MainWindow:
             timeout=self.config['recognition']['timeout'],
             retry_interval=self.config['recognition']['retry_interval'],
             click_offsets=self.config.get('click_offsets'),  # 传递偏移量配置 / Pass offset configuration
-            use_android_input=use_android_input  # 传递 Android 输入模式标志
+            use_android_input=use_android_input,  # 传递 Android 输入模式标志
+            index_prefix=index_prefix,  # 传递编号前缀
+            success_message=success_message,  # 传递成功消息
+            loop_interval=loop_interval  # 传递循环间隔
         )
         
         if use_android_input:

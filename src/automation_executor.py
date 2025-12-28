@@ -97,11 +97,11 @@ class AutomationExecutor:
     
     def input_text(self, text: str, delay: Optional[float] = None):
         """
-        执行键盘文本输入
-        Execute keyboard text input
+        执行键盘文本输入（全部使用按键方式）
+        Execute keyboard text input (all using key press method)
         
-        对于纯数字使用直接按键输入，其他文本使用剪贴板粘贴
-        For pure numbers use direct key press, for other text use clipboard paste
+        使用直接按键输入所有字符，支持数字、字母
+        Uses direct key press for all characters, supports numbers and letters
         
         Args:
             text: 要输入的文本 / Text to input
@@ -115,52 +115,37 @@ class AutomationExecutor:
             raise ValueError("输入文本不能为空 / Input text cannot be empty")
         
         try:
-            # 检查是否为纯数字（包括+号）
-            # Check if it's pure numbers (including + sign)
-            if text.replace('+', '').isdigit():
-                # 方法1：对于纯数字，使用直接按键输入（更可靠）
-                # Method 1: For pure numbers, use direct key press (more reliable)
-                for char in text:
-                    if char == '+':
-                        # 输入加号需要按shift+等号键
-                        # To input plus sign, need to press shift+equals
-                        pydirectinput.keyDown('shift')
-                        time.sleep(0.02)
-                        pydirectinput.press('=')
-                        time.sleep(0.02)
-                        pydirectinput.keyUp('shift')
-                    else:
-                        # 直接按数字键
-                        # Directly press number key
-                        pydirectinput.press(char)
-                    
-                    # 字符间延迟
-                    # Delay between characters
-                    time.sleep(self.input_delay)
-            else:
-                # 方法2：对于其他文本（中文、符号等），使用剪贴板粘贴
-                # Method 2: For other text (Chinese, symbols, etc.), use clipboard paste
-                import pyperclip
+            # 使用直接按键输入所有字符
+            # Use direct key press for all characters
+            for char in text:
+                if char == '+':
+                    # 输入加号需要按shift+等号键
+                    # To input plus sign, need to press shift+equals
+                    pydirectinput.keyDown('shift')
+                    time.sleep(0.01)
+                    pydirectinput.press('=')
+                    time.sleep(0.01)
+                    pydirectinput.keyUp('shift')
+                elif char.isupper():
+                    # 大写字母需要按shift
+                    # Uppercase letters need shift
+                    pydirectinput.keyDown('shift')
+                    time.sleep(0.01)
+                    pydirectinput.press(char.lower())
+                    time.sleep(0.01)
+                    pydirectinput.keyUp('shift')
+                else:
+                    # 直接按键（数字、小写字母等）
+                    # Directly press key (numbers, lowercase letters, etc.)
+                    pydirectinput.press(char)
                 
-                # 将文本复制到剪贴板
-                # Copy text to clipboard
-                pyperclip.copy(text)
-                
-                # 短暂延迟确保剪贴板更新
-                # Short delay to ensure clipboard is updated
-                time.sleep(0.05)
-                
-                # 使用Ctrl+V粘贴
-                # Use Ctrl+V to paste
-                pydirectinput.keyDown('ctrl')
-                time.sleep(0.05)
-                pydirectinput.press('v')
-                time.sleep(0.05)
-                pydirectinput.keyUp('ctrl')
+                # 字符间延迟（加快速度）
+                # Delay between characters (faster speed)
+                time.sleep(0.02)  # 减少到20毫秒
             
-            # 等待输入完成 / Wait for input to complete
-            if self.operation_delay > 0:
-                time.sleep(self.operation_delay)
+            # 等待输入完成（减少延迟）
+            # Wait for input to complete (reduced delay)
+            time.sleep(0.1)
                 
         except pydirectinput.FailSafeException:
             raise pydirectinput.FailSafeException("操作被用户中断（鼠标移至屏幕角落） / Operation interrupted by user (mouse moved to screen corner)")

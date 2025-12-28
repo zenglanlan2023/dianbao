@@ -48,7 +48,10 @@ class AutomationController:
         timeout: int = 10,
         retry_interval: float = 0.5,
         click_offsets: Optional[Dict[str, Dict[str, int]]] = None,
-        use_android_input: bool = False
+        use_android_input: bool = False,
+        index_prefix: str = "",
+        success_message: str = "",
+        loop_interval: float = 1.0
     ):
         """
         初始化自动化控制器
@@ -76,6 +79,9 @@ class AutomationController:
         self.timeout = timeout
         self.retry_interval = retry_interval
         self.use_android_input = use_android_input
+        self.index_prefix = index_prefix  # 保存编号前缀
+        self.success_message = success_message  # 保存成功消息
+        self.loop_interval = loop_interval  # 保存循环间隔
         
         # 如果启用 Android 输入，创建 AndroidInputHandler
         if use_android_input:
@@ -176,112 +182,158 @@ class AutomationController:
             self._log(f"📱 电话号码: {phone} | Phone Number: {phone}")
             self._log("=" * 80)
             
-            # 第1步: 查找并点击start.png / Step 1: Find and click start.png
+            # 第1步: 查找并点击start.png（最多尝试5次）/ Step 1: Find and click start.png (max 5 attempts)
             self._log("🔍 [第1步] 正在查找start.png... | [Step 1] Looking for start.png...")
-            start_location = self.image_recognizer.wait_for_image(
-                'start',
-                timeout=self.timeout,
-                retry_interval=self.retry_interval
-            )
             
-            if start_location is None:
-                self._log(f"❌ 错误: 未找到start.png | Error: start.png not found")
-                return False
+            start_location = None
+            max_start_attempts = 5
             
-            self._log(f"✓ 找到start.png，位置: {start_location} | Found start.png at: {start_location}")
-            self._log(f"👆 点击start.png | Clicking start.png")
-            self.automation_executor.click_at(start_location[0], start_location[1])
-            time.sleep(0.5)  # 等待界面响应
-            
-            # 第2步: 查找create.png（不点击），最多重试3次 / Step 2: Find create.png (don't click), max 3 retries
-            self._log("")
-            self._log("🔍 [第2步] 开始执行分步操作... | [Step 2] Starting sub-steps...")
-            max_retries = 3
-            for attempt in range(max_retries):
-                if attempt > 0:
-                    self._log(f"🔄 重试 {attempt + 1}/{max_retries} | Retry {attempt + 1}/{max_retries}")
+            for start_attempt in range(1, max_start_attempts + 1):
+                if start_attempt > 1:
+                    self._log(f"🔄 第{start_attempt}次尝试查找start.png | Attempt {start_attempt} to find start.png")
                 
-                self._log(f"   🔍 正在查找create.png... | Looking for create.png...")
-                create_location = self.image_recognizer.wait_for_image(
-                    'create',
+                # 查找start.png
+                start_location = self.image_recognizer.wait_for_image(
+                    'start',
                     timeout=self.timeout,
                     retry_interval=self.retry_interval
                 )
                 
-                if create_location is None:
-                    self._log(f"   ⚠️  未找到create.png | create.png not found")
-                    if attempt < max_retries - 1:
-                        time.sleep(1)
-                        continue
-                    else:
-                        self._log(f"❌ 错误: 未找到create.png | Error: create.png not found")
-                        return False
+                if start_location is not None:
+                    # 找到了start.png，退出循环
+                    self._log(f"✓ 找到start.png，位置: {start_location} | Found start.png at: {start_location}")
+                    break
                 
-                self._log(f"   ✓ 找到create.png，位置: {create_location} | Found at: {create_location}")
+                # 没找到start.png，执行备用操作
+                self._log(f"⚠️  未找到start.png | start.png not found")
                 
-                # 获取偏移量配置 / Get offset configuration
-                offset1 = self.click_offsets.get("sub_step_1", {"x": -124, "y": -487})
-                offset2 = self.click_offsets.get("sub_step_2", {"x": -28, "y": -274})
-                offset3 = self.click_offsets.get("sub_step_3", {"x": -126, "y": -193})
-                
-                # 分步1: 点击create.png位置偏移，输入当前电话序号
-                self._log(f"   📝 [分步1] 输入序号: {phone_index} | Input index: {phone_index}")
-                self._log(f"      偏移位置: (x{offset1['x']:+d}, y{offset1['y']:+d}) | Offset: (x{offset1['x']:+d}, y{offset1['y']:+d})")
-                offset_x1 = create_location[0] + offset1['x']
-                offset_y1 = create_location[1] + offset1['y']
-                self.automation_executor.click_at(offset_x1, offset_y1)
-                time.sleep(0.3)
-                self.automation_executor.input_text(str(phone_index))
-                time.sleep(0.3)
-                
-                # 分步2: 点击create.png位置偏移，输入电话号码
-                self._log(f"   📱 [分步2] 输入电话: {phone} | Input phone: {phone}")
-                self._log(f"      偏移位置: (x{offset2['x']:+d}, y{offset2['y']:+d}) | Offset: (x{offset2['x']:+d}, y{offset2['y']:+d})")
-                offset_x2 = create_location[0] + offset2['x']
-                offset_y2 = create_location[1] + offset2['y']
-                
-                if self.use_android_input and self.android_handler:
-                    # 使用 Android 输入处理器（三击选中 + Ctrl+V 替换）
-                    self._log(f"      🔄 使用三击选中 + Ctrl+V 替换... | Using triple-click + Ctrl+V replace...")
-                    success = self.android_handler.triple_click_and_replace(
-                        input_field_pos=(offset_x2, offset_y2),
-                        new_text=phone
+                if start_attempt < max_start_attempts:
+                    # 不是最后一次尝试，执行备用操作
+                    self._log(f"   🔍 尝试查找create.png... | Trying to find create.png...")
+                    create_location = self.image_recognizer.wait_for_image(
+                        'create',
+                        timeout=self.timeout,
+                        retry_interval=self.retry_interval
                     )
-                    if success:
-                        self._log(f"      ✓ 输入完成 | Input completed")
+                    
+                    if create_location is not None:
+                        # 找到create.png，点击偏移位置
+                        self._log(f"   ✓ 找到create.png，位置: {create_location} | Found create.png at: {create_location}")
+                        offset1 = self.click_offsets.get("sub_step_1", {"x": -124, "y": -487})
+                        offset_x = create_location[0] + offset1['x']
+                        offset_y = create_location[1] + offset1['y']
+                        self._log(f"   👆 点击偏移位置 (x{offset1['x']:+d}, y{offset1['y']:+d}) | Clicking offset position")
+                        self.automation_executor.click_at(offset_x, offset_y)
+                        time.sleep(0.3)
                     else:
-                        self._log(f"      ⚠️  输入可能失败 | Input may have failed")
-                else:
-                    # 使用传统方法（点击 + 删除 + 输入）
-                    self.automation_executor.click_at(offset_x2, offset_y2)
-                    time.sleep(0.3)
-                    # 使用冗余方法删除5个字符
-                    self._log(f"      ⌫ 删除旧内容（使用双重方法）... | Deleting old content (using dual methods)...")
-                    self.automation_executor.delete_characters(count=5, delay=0.1)
-                    time.sleep(0.2)
-                    # 输入电话号码
-                    self._log(f"      📱 输入电话号码... | Inputting phone number...")
-                    self.automation_executor.input_text(phone)
+                        # 也没找到create.png
+                        self._log(f"   ⚠️  也未找到create.png | create.png not found either")
+                    
+                    # 按ESC键
+                    self._log(f"   ⌨️  按ESC键 | Pressing ESC")
+                    self.automation_executor.press_key('esc')
+                    time.sleep(0.5)
+            
+            # 检查是否找到start.png
+            if start_location is None:
+                self._log(f"❌ 错误: 尝试{max_start_attempts}次后仍未找到start.png，停止脚本 | Error: start.png not found after {max_start_attempts} attempts, stopping script")
+                # 停止整个自动化
+                self.stop()
+                return False
+            
+            # 找到start.png，点击它
+            self._log(f"👆 点击start.png | Clicking start.png")
+            self.automation_executor.click_at(start_location[0], start_location[1])
+            time.sleep(0.5)  # 等待界面响应
+            
+            # 第2步: 查找create.png并执行分步操作 / Step 2: Find create.png and execute sub-steps
+            self._log("")
+            self._log("🔍 [第2步] 开始执行分步操作... | [Step 2] Starting sub-steps...")
+            
+            self._log(f"   🔍 正在查找create.png... | Looking for create.png...")
+            create_location = self.image_recognizer.wait_for_image(
+                'create',
+                timeout=self.timeout,
+                retry_interval=self.retry_interval
+            )
+            
+            if create_location is None:
+                self._log(f"❌ 错误: 未找到create.png | Error: create.png not found")
+                return False
+            
+            self._log(f"   ✓ 找到create.png，位置: {create_location} | Found at: {create_location}")
+            
+            # 获取偏移量配置 / Get offset configuration
+            offset1 = self.click_offsets.get("sub_step_1", {"x": -124, "y": -487})
+            offset2 = self.click_offsets.get("sub_step_2", {"x": -28, "y": -274})
+            offset3 = self.click_offsets.get("sub_step_3", {"x": -126, "y": -193})
+            
+            # 分步1: 点击create.png位置偏移，输入当前电话序号（带前缀）
+            index_text = f"{self.index_prefix}{phone_index}"
+            self._log(f"   📝 [分步1] 输入序号: {index_text} | Input index: {index_text}")
+            self._log(f"      偏移位置: (x{offset1['x']:+d}, y{offset1['y']:+d}) | Offset: (x{offset1['x']:+d}, y{offset1['y']:+d})")
+            offset_x1 = create_location[0] + offset1['x']
+            offset_y1 = create_location[1] + offset1['y']
+            self.automation_executor.click_at(offset_x1, offset_y1)
+            time.sleep(0.3)
+            self.automation_executor.input_text(index_text)
+            time.sleep(0.3)
+            
+            # 分步2: 点击create.png位置偏移，输入电话号码
+            self._log(f"   📱 [分步2] 输入电话: {phone} | Input phone: {phone}")
+            self._log(f"      偏移位置: (x{offset2['x']:+d}, y{offset2['y']:+d}) | Offset: (x{offset2['x']:+d}, y{offset2['y']:+d})")
+            offset_x2 = create_location[0] + offset2['x']
+            offset_y2 = create_location[1] + offset2['y']
+            
+            if self.use_android_input and self.android_handler:
+                # 使用 Android 输入处理器（三击选中 + Ctrl+V 替换）
+                self._log(f"      🔄 使用三击选中 + Ctrl+V 替换... | Using triple-click + Ctrl+V replace...")
+                success = self.android_handler.triple_click_and_replace(
+                    input_field_pos=(offset_x2, offset_y2),
+                    new_text=phone
+                )
+                if success:
                     self._log(f"      ✓ 输入完成 | Input completed")
-                
+                else:
+                    self._log(f"      ⚠️  输入可能失败 | Input may have failed")
+            else:
+                # 使用传统方法（点击 + 删除 + 输入）
+                self.automation_executor.click_at(offset_x2, offset_y2)
                 time.sleep(0.3)
-                
-                # 分步3: 点击create.png位置偏移
-                self._log(f"   👆 [分步3] 点击第三个位置 | Click third position")
-                self._log(f"      偏移位置: (x{offset3['x']:+d}, y{offset3['y']:+d}) | Offset: (x{offset3['x']:+d}, y{offset3['y']:+d})")
-                offset_x3 = create_location[0] + offset3['x']
-                offset_y3 = create_location[1] + offset3['y']
-                self.automation_executor.click_at(offset_x3, offset_y3)
-                time.sleep(0.3)
-                
-                # 分步4: 点击create.png所在位置
-                self._log(f"   👆 [分步4] 点击create.png | Click create.png")
-                self.automation_executor.click_at(create_location[0], create_location[1])
-                time.sleep(1)  # 等待处理结果
-                
-                # 第3步: 检查结果 / Step 3: Check result
-                self._log("")
-                self._log("🔍 [第3步] 检查处理结果... | [Step 3] Checking result...")
+                # 使用冗余方法删除5个字符
+                self._log(f"      ⌫ 删除旧内容（使用双重方法）... | Deleting old content (using dual methods)...")
+                self.automation_executor.delete_characters(count=5, delay=0.1)
+                time.sleep(0.2)
+                # 输入电话号码
+                self._log(f"      📱 输入电话号码... | Inputting phone number...")
+                self.automation_executor.input_text(phone)
+                self._log(f"      ✓ 输入完成 | Input completed")
+            
+            time.sleep(0.3)
+            
+            # 分步3: 点击create.png位置偏移
+            self._log(f"   👆 [分步3] 点击第三个位置 | Click third position")
+            self._log(f"      偏移位置: (x{offset3['x']:+d}, y{offset3['y']:+d}) | Offset: (x{offset3['x']:+d}, y{offset3['y']:+d})")
+            offset_x3 = create_location[0] + offset3['x']
+            offset_y3 = create_location[1] + offset3['y']
+            self.automation_executor.click_at(offset_x3, offset_y3)
+            time.sleep(0.3)
+            
+            # 分步4: 点击create.png所在位置
+            self._log(f"   👆 [分步4] 点击create.png | Click create.png")
+            self.automation_executor.click_at(create_location[0], create_location[1])
+            time.sleep(1)  # 等待处理结果
+            
+            # 第3步: 检查结果（循环最多3次）/ Step 3: Check result (max 3 loops)
+            self._log("")
+            self._log("🔍 [第3步] 检查处理结果... | [Step 3] Checking result...")
+            
+            max_check_attempts = 3
+            result_found = False
+            
+            for check_attempt in range(1, max_check_attempts + 1):
+                if check_attempt > 1:
+                    self._log(f"   🔄 第{check_attempt}次检查结果 | Result check attempt {check_attempt}")
                 
                 # 先检查是否出现succ.png
                 self._log("   🔍 查找succ.png... | Looking for succ.png...")
@@ -292,7 +344,49 @@ class AutomationController:
                 )
                 
                 if succ_location is not None:
-                    self._log(f"   ✓ 找到succ.png | Found succ.png")
+                    result_found = True
+                    self._log(f"   ✓ 找到succ.png，位置: {succ_location} | Found succ.png at: {succ_location}")
+                    
+                    # 如果设置了成功消息，发送消息
+                    if self.success_message:
+                        self._log(f"   💬 发送成功消息: {self.success_message} | Sending success message: {self.success_message}")
+                        try:
+                            # 1. 点击输入框位置 (x-300, y+30)
+                            input_x = succ_location[0] - 300
+                            input_y = succ_location[1] + 30
+                            self._log(f"      👆 点击输入框位置: ({input_x}, {input_y}) | Clicking input field at: ({input_x}, {input_y})")
+                            self.automation_executor.click_at(input_x, input_y)
+                            time.sleep(0.3)
+
+                            self.automation_executor.click_at(input_x, input_y)
+                            time.sleep(0.3)
+                            
+                            # 2. 使用剪贴板粘贴消息
+                            self._log(f"      📋 粘贴消息内容 | Pasting message content")
+                            import pyperclip
+                            pyperclip.copy(self.success_message)
+                            time.sleep(0.05)
+                            
+                            # 使用 Ctrl+V 粘贴
+                            import pydirectinput
+                            pydirectinput.keyDown('ctrl')
+                            time.sleep(0.05)
+                            pydirectinput.press('v')
+                            time.sleep(0.05)
+                            pydirectinput.keyUp('ctrl')
+                            time.sleep(0.3)
+                            
+                            # 3. 点击发送按钮位置 (x+90, y+30)
+                            send_x = succ_location[0] + 90
+                            send_y = succ_location[1] + 30
+                            self._log(f"      👆 点击发送按钮位置: ({send_x}, {send_y}) | Clicking send button at: ({send_x}, {send_y})")
+                            self.automation_executor.click_at(send_x, send_y)
+                            time.sleep(0.5)
+                            
+                            self._log(f"      ✓ 消息发送完成 | Message sent successfully")
+                        except Exception as e:
+                            self._log(f"      ⚠️  发送消息失败: {e} | Failed to send message: {e}")
+                    
                     self._log(f"   ⌨️  按ESC键 | Pressing ESC")
                     self.automation_executor.press_key('esc')
                     time.sleep(0.5)
@@ -311,25 +405,84 @@ class AutomationController:
                 )
                 
                 if cancel_location is not None:
-                    self._log(f"   ⚠️  找到cancel.png | Found cancel.png")
-                    self._log(f"   👆 点击cancel.png并重试 | Clicking cancel.png and retrying")
+                    result_found = True
+                    self._log(f"   ⚠️  找到cancel.png（输入失败）| Found cancel.png (input failed)")
+                    self._log(f"   👆 点击cancel.png | Clicking cancel.png")
                     self.automation_executor.click_at(cancel_location[0], cancel_location[1])
                     time.sleep(0.5)
-                    # 继续循环重试
-                    continue
+                    
+                    # 按ESC键并检查是否出现start.png，直到出现为止
+                    self._log(f"   ⌨️  按ESC键退回到步骤1 | Pressing ESC to return to step 1")
+                    max_esc_attempts = 5  # 最多按5次ESC
+                    for esc_count in range(1, max_esc_attempts + 1):
+                        self._log(f"      按ESC键 (第{esc_count}次) | Pressing ESC (attempt {esc_count})")
+                        self.automation_executor.press_key('esc')
+                        time.sleep(0.5)
+                        
+                        # 检查是否出现start.png
+                        self._log(f"      🔍 检查start.png是否出现... | Checking for start.png...")
+                        start_check = self.image_recognizer.wait_for_image(
+                            'start',
+                            timeout=2,
+                            retry_interval=0.3
+                        )
+                        
+                        if start_check is not None:
+                            self._log(f"      ✓ 已返回到步骤1（找到start.png）| Returned to step 1 (found start.png)")
+                            break
+                        else:
+                            self._log(f"      ⚠️  未找到start.png，继续按ESC | start.png not found, continuing...")
+                    else:
+                        # 如果按了最大次数还没找到start.png
+                        self._log(f"      ⚠️  警告: 按了{max_esc_attempts}次ESC仍未找到start.png | Warning: start.png not found after {max_esc_attempts} ESC presses")
+                    
+                    # 跳过当前电话号码，继续下一个
+                    self._log("")
+                    self._log("⏭️  " + "=" * 78)
+                    self._log(f"⏭️  输入失败，跳过当前号码: {phone} | Input failed, skipping: {phone}")
+                    self._log("=" * 80)
+                    return False
                 
-                # 如果既没有succ也没有cancel，可能是超时或其他问题
-                self._log(f"   ⚠️  未找到succ.png或cancel.png | Neither found")
-                self._log(f"   🔄 等待后重试... | Waiting and retrying...")
-                time.sleep(1)
+                # 如果既没有succ也没有cancel
+                if check_attempt < max_check_attempts:
+                    self._log(f"   ⚠️  未找到succ.png或cancel.png，等待后重试 | Neither found, waiting and retrying")
+                    time.sleep(1)
             
-            # 如果所有重试都失败
-            self._log("")
-            self._log("❌ " + "=" * 78)
-            self._log(f"❌ 处理失败: {phone} | Failed to process: {phone}")
-            self._log(f"   原因: 已达到最大重试次数 | Reason: Max retries reached")
-            self._log("=" * 80)
-            return False
+            # 如果3次检查都没有找到结果
+            if not result_found:
+                self._log("")
+                self._log(f"   ⚠️  3次检查都未找到结果，按ESC退回到步骤1 | No result found after 3 checks, pressing ESC to return to step 1")
+                
+                # 按ESC键并检查是否出现start.png，直到出现为止
+                max_esc_attempts = 5  # 最多按5次ESC
+                for esc_count in range(1, max_esc_attempts + 1):
+                    self._log(f"      按ESC键 (第{esc_count}次) | Pressing ESC (attempt {esc_count})")
+                    self.automation_executor.press_key('esc')
+                    time.sleep(0.5)
+                    
+                    # 检查是否出现start.png
+                    self._log(f"      🔍 检查start.png是否出现... | Checking for start.png...")
+                    start_check = self.image_recognizer.wait_for_image(
+                        'start',
+                        timeout=2,
+                        retry_interval=0.3
+                    )
+                    
+                    if start_check is not None:
+                        self._log(f"      ✓ 已返回到步骤1（找到start.png）| Returned to step 1 (found start.png)")
+                        break
+                    else:
+                        self._log(f"      ⚠️  未找到start.png，继续按ESC | start.png not found, continuing...")
+                else:
+                    # 如果按了最大次数还没找到start.png
+                    self._log(f"      ⚠️  警告: 按了{max_esc_attempts}次ESC仍未找到start.png | Warning: start.png not found after {max_esc_attempts} ESC presses")
+                
+                # 跳过当前电话号码，继续下一个
+                self._log("")
+                self._log("⏭️  " + "=" * 78)
+                self._log(f"⏭️  未找到结果，跳过当前号码: {phone} | No result found, skipping: {phone}")
+                self._log("=" * 80)
+                return False
             
         except Exception as e:
             self._log("")
@@ -402,6 +555,11 @@ class AutomationController:
                     self._log("")
                     self._log(f"⏭️  跳过失败的电话号码，继续处理下一个 | Skipping failed phone, continuing to next")
                     self._log("")
+            
+            # 循环间隔暂停 / Loop interval pause
+            if self.loop_interval > 0 and index < len(self.phone_list) - 1:
+                self._log(f"⏸️  暂停 {self.loop_interval} 秒... | Pausing for {self.loop_interval} seconds...")
+                time.sleep(self.loop_interval)
         
         # 循环结束 / Loop ended
         if self._status == AutomationStatus.RUNNING:
