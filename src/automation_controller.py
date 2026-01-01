@@ -182,61 +182,54 @@ class AutomationController:
             self._log(f"📱 电话号码: {phone} | Phone Number: {phone}")
             self._log("=" * 80)
             
-            # 第1步: 查找并点击start.png（最多尝试5次）/ Step 1: Find and click start.png (max 5 attempts)
+            # 第1步: 查找并点击start.png（最多尝试4次）/ Step 1: Find and click start.png (max 4 attempts)
             self._log("🔍 [第1步] 正在查找start.png... | [Step 1] Looking for start.png...")
             
             start_location = None
-            max_start_attempts = 5
+            max_start_attempts = 4
+            step1_operations = []  # 记录步骤1执行的操作
             
             for start_attempt in range(1, max_start_attempts + 1):
                 if start_attempt > 1:
                     self._log(f"🔄 第{start_attempt}次尝试查找start.png | Attempt {start_attempt} to find start.png")
                 
                 # 查找start.png
+                step1_operations.append(f"尝试{start_attempt}: 查找start.png")
                 start_location = self.image_recognizer.wait_for_image(
                     'start',
-                    timeout=self.timeout,
-                    retry_interval=self.retry_interval
+                    timeout=2,  # 减少超时时间加快速度
+                    retry_interval=0.3
                 )
                 
                 if start_location is not None:
                     # 找到了start.png，退出循环
                     self._log(f"✓ 找到start.png，位置: {start_location} | Found start.png at: {start_location}")
+                    step1_operations.append(f"尝试{start_attempt}: 找到start.png")
                     break
                 
-                # 没找到start.png，执行备用操作
+                # 没找到start.png
                 self._log(f"⚠️  未找到start.png | start.png not found")
+                step1_operations.append(f"尝试{start_attempt}: 未找到start.png")
                 
                 if start_attempt < max_start_attempts:
-                    # 不是最后一次尝试，执行备用操作
-                    self._log(f"   🔍 尝试查找create.png... | Trying to find create.png...")
-                    create_location = self.image_recognizer.wait_for_image(
-                        'create',
-                        timeout=self.timeout,
-                        retry_interval=self.retry_interval
-                    )
-                    
-                    if create_location is not None:
-                        # 找到create.png，点击偏移位置
-                        self._log(f"   ✓ 找到create.png，位置: {create_location} | Found create.png at: {create_location}")
-                        offset1 = self.click_offsets.get("sub_step_1", {"x": -124, "y": -487})
-                        offset_x = create_location[0] + offset1['x']
-                        offset_y = create_location[1] + offset1['y']
-                        self._log(f"   👆 点击偏移位置 (x{offset1['x']:+d}, y{offset1['y']:+d}) | Clicking offset position")
-                        self.automation_executor.click_at(offset_x, offset_y)
-                        time.sleep(0.3)
-                    else:
-                        # 也没找到create.png
-                        self._log(f"   ⚠️  也未找到create.png | create.png not found either")
-                    
-                    # 按ESC键
+                    # 不是最后一次尝试，按ESC键并等待
                     self._log(f"   ⌨️  按ESC键 | Pressing ESC")
+                    step1_operations.append(f"尝试{start_attempt}: 按ESC键")
                     self.automation_executor.press_key('esc')
-                    time.sleep(0.5)
+                    time.sleep(1)  # 等待1秒
+                    step1_operations.append(f"尝试{start_attempt}: 等待1秒")
             
             # 检查是否找到start.png
             if start_location is None:
-                self._log(f"❌ 错误: 尝试{max_start_attempts}次后仍未找到start.png，停止脚本 | Error: start.png not found after {max_start_attempts} attempts, stopping script")
+                self._log("")
+                self._log("❌ " + "=" * 78)
+                self._log(f"❌ 错误: 尝试{max_start_attempts}次后仍未找到start.png，停止程序")
+                self._log(f"❌ Error: start.png not found after {max_start_attempts} attempts, stopping program")
+                self._log("")
+                self._log("📋 步骤1执行的操作记录 | Step 1 Operations Log:")
+                for i, op in enumerate(step1_operations, 1):
+                    self._log(f"   {i}. {op}")
+                self._log("=" * 80)
                 # 停止整个自动化
                 self.stop()
                 return False
@@ -268,48 +261,66 @@ class AutomationController:
             offset2 = self.click_offsets.get("sub_step_2", {"x": -28, "y": -274})
             offset3 = self.click_offsets.get("sub_step_3", {"x": -126, "y": -193})
             
-            # 分步1: 点击create.png位置偏移，输入当前电话序号（带前缀）
+            # 分步1: 点击create.png位置偏移，输入当前电话序号（带前缀）- 使用粘贴方式
+            import pyperclip
+            import pydirectinput
+            
             index_text = f"{self.index_prefix}{phone_index}"
             self._log(f"   📝 [分步1] 输入序号: {index_text} | Input index: {index_text}")
             self._log(f"      偏移位置: (x{offset1['x']:+d}, y{offset1['y']:+d}) | Offset: (x{offset1['x']:+d}, y{offset1['y']:+d})")
             offset_x1 = create_location[0] + offset1['x']
             offset_y1 = create_location[1] + offset1['y']
             self.automation_executor.click_at(offset_x1, offset_y1)
-            time.sleep(0.3)
-            self.automation_executor.input_text(index_text)
-            time.sleep(0.3)
+            time.sleep(0.2)
             
-            # 分步2: 点击create.png位置偏移，输入电话号码
+            # 清空剪贴板 → 设置内容 → 粘贴
+            self._log(f"      📋 清空并设置剪贴板: {index_text} | Clear and set clipboard: {index_text}")
+            pyperclip.copy('')  # 清空剪贴板
+            time.sleep(0.05)
+            pyperclip.copy(index_text)  # 设置正确内容
+            time.sleep(0.1)
+            
+            # 验证剪贴板内容
+            clipboard_content = pyperclip.paste()
+            self._log(f"      📋 剪贴板当前内容: {clipboard_content} | Clipboard content: {clipboard_content}")
+            
+            pydirectinput.keyDown('ctrl')
+            time.sleep(0.05)
+            pydirectinput.press('v')
+            time.sleep(0.05)
+            pydirectinput.keyUp('ctrl')
+            time.sleep(0.2)
+            
+            # 分步2: 点击create.png位置偏移，输入电话号码 - 使用粘贴方式
             self._log(f"   📱 [分步2] 输入电话: {phone} | Input phone: {phone}")
             self._log(f"      偏移位置: (x{offset2['x']:+d}, y{offset2['y']:+d}) | Offset: (x{offset2['x']:+d}, y{offset2['y']:+d})")
             offset_x2 = create_location[0] + offset2['x']
             offset_y2 = create_location[1] + offset2['y']
             
-            if self.use_android_input and self.android_handler:
-                # 使用 Android 输入处理器（三击选中 + Ctrl+V 替换）
-                self._log(f"      🔄 使用三击选中 + Ctrl+V 替换... | Using triple-click + Ctrl+V replace...")
-                success = self.android_handler.triple_click_and_replace(
-                    input_field_pos=(offset_x2, offset_y2),
-                    new_text=phone
-                )
-                if success:
-                    self._log(f"      ✓ 输入完成 | Input completed")
-                else:
-                    self._log(f"      ⚠️  输入可能失败 | Input may have failed")
-            else:
-                # 使用传统方法（点击 + 删除 + 输入）
-                self.automation_executor.click_at(offset_x2, offset_y2)
-                time.sleep(0.3)
-                # 使用冗余方法删除5个字符
-                self._log(f"      ⌫ 删除旧内容（使用双重方法）... | Deleting old content (using dual methods)...")
-                self.automation_executor.delete_characters(count=5, delay=0.1)
-                time.sleep(0.2)
-                # 输入电话号码
-                self._log(f"      📱 输入电话号码... | Inputting phone number...")
-                self.automation_executor.input_text(phone)
-                self._log(f"      ✓ 输入完成 | Input completed")
+            # 点击输入框
+            self.automation_executor.click_at(offset_x2, offset_y2)
+            time.sleep(0.2)
             
-            time.sleep(0.3)
+            # 清空剪贴板 → 设置内容 → 粘贴
+            self._log(f"      📋 清空并设置剪贴板: {phone} | Clear and set clipboard: {phone}")
+            pyperclip.copy('')  # 清空剪贴板
+            time.sleep(0.05)
+            pyperclip.copy(phone)  # 设置正确内容
+            time.sleep(0.1)
+            
+            # 验证剪贴板内容
+            clipboard_content = pyperclip.paste()
+            self._log(f"      📋 剪贴板当前内容: {clipboard_content} | Clipboard content: {clipboard_content}")
+            
+            pydirectinput.keyDown('ctrl')
+            time.sleep(0.05)
+            pydirectinput.press('v')
+            time.sleep(0.05)
+            pydirectinput.keyUp('ctrl')
+            time.sleep(0.2)
+            
+            self._log(f"      ✓ 输入完成 | Input completed")
+            time.sleep(0.2)
             
             # 分步3: 点击create.png位置偏移
             self._log(f"   👆 [分步3] 点击第三个位置 | Click third position")
@@ -361,14 +372,17 @@ class AutomationController:
                             self.automation_executor.click_at(input_x, input_y)
                             time.sleep(0.3)
                             
-                            # 2. 使用剪贴板粘贴消息
-                            self._log(f"      📋 粘贴消息内容 | Pasting message content")
-                            import pyperclip
-                            pyperclip.copy(self.success_message)
+                            # 2. 清空剪贴板 → 设置内容 → 粘贴
+                            self._log(f"      📋 清空并设置剪贴板: {self.success_message} | Clear and set clipboard")
+                            pyperclip.copy('')  # 清空剪贴板
                             time.sleep(0.05)
+                            pyperclip.copy(self.success_message)  # 设置正确内容
+                            time.sleep(0.1)
                             
-                            # 使用 Ctrl+V 粘贴
-                            import pydirectinput
+                            # 验证剪贴板内容
+                            clipboard_content = pyperclip.paste()
+                            self._log(f"      📋 剪贴板当前内容: {clipboard_content} | Clipboard content: {clipboard_content}")
+                            
                             pydirectinput.keyDown('ctrl')
                             time.sleep(0.05)
                             pydirectinput.press('v')
@@ -381,7 +395,7 @@ class AutomationController:
                             send_y = succ_location[1] + 30
                             self._log(f"      👆 点击发送按钮位置: ({send_x}, {send_y}) | Clicking send button at: ({send_x}, {send_y})")
                             self.automation_executor.click_at(send_x, send_y)
-                            time.sleep(0.5)
+                            time.sleep(0.5)  # 等待0.5秒
                             
                             self._log(f"      ✓ 消息发送完成 | Message sent successfully")
                         except Exception as e:
